@@ -1,0 +1,186 @@
+
+<!-- saved from url=(0073)https://www.te-braintree.qa.paypal.com/auth/hcaptcha/hcaptchapassive.html -->
+<html><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0">
+		<script>
+			var renderStartTime = null;
+			var renderEndTime = null;
+			var startTime=Date.now();
+			var hData= {};
+
+			function setStyle(element, stylename, stylevalue) {
+				try {
+					element.style[stylename] = stylevalue;
+				} catch (err) {}
+			}
+
+			function initHcaptchaPassive() {
+			
+				var eventMethod = window.addEventListener ? "addEventListener" : "attachEvent",
+						eventer = window[eventMethod],
+						messageEvent = eventMethod == "attachEvent" ? "onmessage" : "message",
+						mouseOverEvent = eventMethod == "attachEvent" ? "onmouseover" : "mouseover",
+						mouseLeaveEvent = eventMethod == "attachEvent" ? "onmouseleave" : "mouseleave",
+						clickEvent = eventMethod == "attachEvent" ? "onclick" : "click";
+				eventer(messageEvent,function(event) {
+					var data;
+					try {
+	
+						if(event.data === 'hcaptcha-setup'){
+							return;
+						}
+						// Domain check
+						if (event && !isPayPalDomain(event.origin)) {
+							return;
+						}
+						data = event && JSON.parse(event.data);
+					} catch(e) {
+						window.parent.postMessage(JSON.stringify({
+							error: 'error_parsing_data',
+							source: 'adframe',
+							action:'logData',
+							page:'HCAPTCHA_PASSIVE',
+						}), getTargetOrigin());
+						return;
+					}
+	
+					// Invalid request source or request data
+					if (!data || data.source !== 'ADS') {
+						return;
+					}
+	
+					// Handle hcaptcha intent
+					if (data.skey) {
+						renderHcaptchaPassive(data);
+					}
+				},false);
+	
+				function openwidget(){
+					window.parent.postMessage(JSON.stringify({
+						reason: 'size',
+						state: 'OPEN',
+						source: 'adframe'
+						}), getTargetOrigin());
+				}
+				document[eventMethod](mouseOverEvent, openwidget);
+				document[eventMethod](clickEvent, openwidget);
+				document[eventMethod](mouseLeaveEvent, function(){
+					window.parent.postMessage(JSON.stringify({
+						reason: 'size',
+						state: 'close',
+						source: 'adframe'
+						}), getTargetOrigin());
+				});
+			}
+
+			function renderHcaptchaPassive(data) {
+
+				renderStartTime = Date.now();
+
+				hData.skey = data.skey;
+	
+				var source = document.createElement("script");
+				source.src = 'https://js.hcaptcha.com/1/api.js?onload=checkVisitor&render=explicit&sentry=false'; // check localisation
+				source.async = true;
+				source.setAttribute('defer','');
+				document.head.appendChild(source);
+			}
+
+			var setHCField = function (token) {
+				renderEndTime = Date.now();
+				window.parent.postMessage(JSON.stringify({
+					token: token,
+					source: 'adframe',
+					renderEndTime:renderEndTime
+				}), getTargetOrigin());
+			};
+
+			var setExpired = function () {
+				window.parent.postMessage(JSON.stringify({
+					error: 'hcaptcha_passive_render_expired',
+					source: 'adframe',
+					action:'logData',
+					page:'HCAPTCHA_PASSIVE',
+				}), getTargetOrigin());
+			};
+
+			var checkVisitor = function () {
+				var skey = hData.skey || '';
+				g = document.createElement("div");
+				this.document.body.appendChild(g);
+				var _widgetID = hcaptcha.render(g, {
+					size: "invisible",
+					sitekey: skey,
+					callback: setHCField,
+					"expired-callback": setExpired,
+				});
+				hcaptcha.execute(_widgetID);
+			};
+			function isPayPalDomain(domain) {
+				var paypalDomainRegex = /\.(paypal)\.(com|cn)(:[\d]{1,5})?$/gi;
+				return paypalDomainRegex.test(domain);
+			}
+
+			function getTargetOrigin(){
+				var allowedDomains = ['paypal.com','paypalinc.com','venmo.com','paypalobjects.com'];
+				var targetOrigin = '/';
+				try{
+					if(!window.URL){
+						return targetOrigin;
+					}
+
+					var originUrl = "";
+					if(!document.referrer) {
+						var ancetorOrigins = window.location && window.location.ancestorOrigins;
+						ancetorOrigins = ancetorOrigins.length > 0 ? ancetorOrigins[0] : '';
+						originUrl = new window.URL(ancetorOrigins);
+					} else {
+						originUrl = new window.URL(document.referrer);
+					}
+					
+					if(!originUrl || !originUrl.hostname || typeof originUrl.hostname !== "string"){
+						return targetOrigin;
+					}
+
+					var originUrlParts = originUrl.hostname.split('.');
+					if(!originUrlParts){
+						return targetOrigin;
+					}
+
+					if(Array && Array.isArray && !Array.isArray(originUrlParts)){
+						return targetOrigin;
+					}
+
+					if(!originUrlParts.length || originUrlParts.length < 2){
+						return targetOrigin;
+					}
+
+					originUrlParts = originUrlParts.slice(-2);
+					if(!originUrlParts || !originUrlParts.length || originUrlParts.length < 2){
+						return targetOrigin;
+					}
+
+					var referrerDomain = originUrlParts.join('.');
+					if(!referrerDomain){
+						return targetOrigin;
+					}
+
+					if(allowedDomains.indexOf(referrerDomain) >= 0){
+						targetOrigin = originUrl.origin;
+					}
+
+				}
+				catch(e){
+					console.error(e);
+				}
+				return targetOrigin;
+
+			}
+
+			initHcaptchaPassive();
+		
+		</script>
+	<script src="./api.js" async="" defer=""></script></head>
+	<body>
+
+<div><iframe aria-hidden="true" data-hcaptcha-widget-id="05n19ulp28cb" data-hcaptcha-response="P1_eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.haJwZACjZXhwzmkJ_JqncGFzc2tlecUFSm8bXHJrV9Aq8q4LLabLGMSfSGex0vz0OqeGjMFUYIBDXmraeCDdRjAhGNvrDVeupFyUusi3oz11b-EefXDr69oPoIsBn3Q1qFHXvGGT7p22r84R3hLWNKTsP7Oq_NJPJxLY-FaauFI3CAPPCp20KHiH7Q5-aBT_sk3Zm4ipVhpaQpz7PPptMMkX_JuaBBPOfmi09xPeglHAsEEzMBrxLNVOQEoIr2dIxJkUitnjqwzYGftrE-Jx7IuIY8A65v1csp8TzvDVdcHVHmg_UwnH_VilXb_vz0VhwzC3Pv8xz8gA9xIHvCAf8PTAU_Xo3uRsosvmTmoSibq-zJf_8rPO7yh7J3YCcwjqb9gK6ILgg2wt-HAhwDDU8TqbIfw_uX0z389dc3DezuKs028Sw_c8lz442ZzY6EVhXBd6GfYZM2x66IZopap291sUqfCOg-T7NKZJIMuorCpWHKwqBo-Tz65IB-5eA-eOtVeCvXbgUIMKdKwfrb3qiD8Pnvi3leKXAZMFqELxlsp_uJaeuGjCxddrWd6F-NKpuwGJo2uCJHJn_ewNrIi-fS2ccRvXX1ceyLdO0r1qZxev-LEaOlNTPMPYHJ49oclh60IEElw2VMpkrfasCF6Xcgq1tZ21514TY_vt5-ZIX0pMyz1pfGyReGycrUWxCwaveNNI2lyxeZ-PVkwXwP95v0iym6bSlxnPsdR1IQdnpuo6qNpYuAj0sApzcCDvyJy2QM5-ygYWvFVLEOwypBVeB180nYV7a8AqcXO4O_E6xETNviWFXrjmXuaVY0dpw8U_6_ZrrIOhCvHu4w4ERoMRqqv6axRU0_-eioKXTgYnLPRi9wlKaM1CIFZ27HXWlBgwD_-fonrcrlatRgaI5zJZomprn-x2LVyApBQzCl1T6AlufWGAYc07nQtJHuBKbEDWwhNwiQ1-Bxo5s5fyOOjpJJP0mP90_3ULzpH6HVBeE7zs5HRk5CJe2lXVlfWIWfJGehP3eDVaC_iQ8GWUP3i_ywGzp411-yzEln6QAdEDVPiQKofRJkKXekRSLkfNWSom8qAGdY8n7GRMF0xw_ZptZzob8gzBxHXQWBtEZ8A64C7JBJgNlWn7_OM__n75zyf2H-yUJm-mM8SpFefQoxuiSsiFZs1LnULKEAQhp7xcbPuqGLXZ5xiY4UOYra7MZ_G0bziFqpMRpoMMlv4W9-_j-sUyNXMUqUZ6xV1rHLrXsMKUMJGLe4nltDhwoPFCT9PYO0GNLNygBkH8SsbXNm4S72vOWM8qKEj1Il-ps9PsMPt5GOiDu-CvXrbOoEflE9MfOovt4946glXMCGQI8w_PwbTZzrY-MoQhVwOZQIqG6fobW7yGbzcb9ae19XerInQRRvd8p7Y5-yz3APy3tVYJecQenqBWAkFID8qqPwT9JQYfmXwm0vzGThauGTXcsX5qeWLwHt8dy7LyR35llc1geWqKTN1dxS1qO9yE1C4IyXI3nE5c4O0kg7npuuw5rfpATa2P71K_bx2wKsUdtoyM6XIXbnz5UXdRGK8vA8SnA-8Y50oeWOeW6sEIOFLf2hxGaLwmbOQnzN1_17C7R6ToYmPYzkG58PR-Q63r-NxhmjX3ByWSDRwg12gxFqVa2dMlobDQOvIIBa3CJaGfNRUTNVc5g9hjr4e491O-tjEp6IZh7I0rk6HUFh83_8IK0DgiSuspZbn3bmMg4LRopMvkH7oOv0OmsaEJONLHI3wTxmXqITtUBIOVrl3I7r3hxeN0BGNfSFF72gHI7mEFfSIih72NYlqUAKU3b2WNNsXYhEFJzD2ia3KnNTNiOTFiM6hzaGFyZF9pZM4ERyWR.vVTRnj7zRbwEaOPC4TaOm1GyNN9sAJxVJBRlxGMfUHE" src="./hcaptcha.html" style="display: none;"></iframe><textarea id="g-recaptcha-response-05n19ulp28cb" name="g-recaptcha-response" style="display: none;"></textarea><textarea id="h-captcha-response-05n19ulp28cb" name="h-captcha-response" style="display: none;"></textarea></div><div aria-hidden="true" style="background-color: rgb(255, 255, 255); border: 1px solid rgb(215, 215, 215); box-shadow: rgba(0, 0, 0, 0.1) 0px 0px 4px; border-radius: 4px; left: auto; top: -10000px; z-index: -2147483648; position: absolute; pointer-events: auto; transition: opacity 0.15s ease-out; opacity: 0; visibility: hidden;"><div style="position: relative; z-index: 1;"><iframe src="./hcaptcha(1).html" frameborder="0" scrolling="no" allow="private-state-token-redemption" title="Main content of the hCaptcha challenge" style="border: 0px; z-index: 2000000000; position: relative;"></iframe></div><div style="width: 100%; height: 100%; position: fixed; pointer-events: none; top: 0px; left: 0px; z-index: 0; background-color: rgb(255, 255, 255); opacity: 0.05;"></div><div style="border-width: 11px; position: absolute; pointer-events: none; margin-top: -11px; z-index: 1; right: 100%;"><div style="border-width: 10px; border-style: solid; border-color: transparent rgb(255, 255, 255) transparent transparent; position: relative; top: 10px; z-index: 1;"></div><div style="border-width: 11px; border-style: solid; border-color: transparent rgb(215, 215, 215) transparent transparent; position: relative; top: -11px; z-index: 0;"></div></div></div></body></html>
